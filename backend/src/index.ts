@@ -136,6 +136,11 @@ app.use((req, res, _next) => {
 });
 
 app.use(globalErrorHandler);
-app.listen(PORT, '0.0.0.0', () => {
-  logger.info(`Backend running on port ${PORT}`);
-});
+
+if (process.env.NODE_ENV !== 'production') {
+  app.listen(PORT, '0.0.0.0', () => {
+    logger.info(`Backend running on port ${PORT}`);
+  });
+}
+
+export default app;
