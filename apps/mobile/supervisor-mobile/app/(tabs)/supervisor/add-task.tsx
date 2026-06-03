@@ -196,28 +196,35 @@ export default function AddTaskScreen() {
     try {
       setUploadingImage(true);
 
-      // 1. Get presigned URL
-      const presignRes = await API.post('/s3/presign', {
-        fileType: 'image/jpeg',
-        folder: 'tasks',
-      });
-      const { uploadUrl, fileUrl } = presignRes.data;
+      // 1. Get Cloudinary signature
+      const signRes = await API.post('/cloudinary/signature', { folder: 'tasks' });
+      const { signature, timestamp, apiKey, cloudName, folder } = signRes.data;
 
-      // 2. Upload to S3
-      const response = await fetch(uri);
-      const blob = await response.blob();
+      // 2. Upload to Cloudinary
+      const formData = new FormData();
+      formData.append('file', {
+        uri: uri,
+        type: 'image/jpeg',
+        name: 'upload.jpg',
+      } as any);
+      formData.append('signature', signature);
+      formData.append('timestamp', timestamp.toString());
+      formData.append('api_key', apiKey);
+      formData.append('folder', folder);
 
-      const uploadRes = await fetch(uploadUrl, {
-        method: 'PUT',
-        body: blob,
+      const uploadRes = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+        method: 'POST',
+        body: formData,
         headers: {
-          'Content-Type': 'image/jpeg',
-        },
+          'Accept': 'application/json',
+        }
       });
 
       if (!uploadRes.ok) throw new Error('Failed to upload image');
+      
+      const data = await uploadRes.json();
 
-      setFormData({ ...formData, car_image_url: fileUrl });
+      setFormData({ ...formData, car_image_url: data.secure_url });
       Alert.alert('Success', 'Car photo uploaded successfully');
     } catch (error) {
       console.error('Image upload error', error);

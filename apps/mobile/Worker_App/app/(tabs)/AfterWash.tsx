@@ -131,24 +131,33 @@ export default function AfterWash() {
 
   /* ================= S3 UPLOAD ================= */
 
-  const uploadToS3 = async (image: ImagePickerAsset): Promise<string> => {
-    const presign = await api.post('/s3/presign', {
-      fileType: 'image/jpeg',
+  const uploadToCloudinary = async (image: ImagePickerAsset): Promise<string> => {
+    const signRes = await api.post('/cloudinary/signature', { folder: 'tasks' });
+    const { signature, timestamp, apiKey, cloudName, folder } = signRes.data;
+
+    const formData = new FormData();
+    formData.append('file', {
+      uri: image.uri,
+      type: 'image/jpeg',
+      name: 'upload.jpg',
+    } as any);
+    formData.append('signature', signature);
+    formData.append('timestamp', timestamp.toString());
+    formData.append('api_key', apiKey);
+    formData.append('folder', folder);
+
+    const uploadRes = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+      method: 'POST',
+      body: formData,
+      headers: {
+        'Accept': 'application/json',
+      }
     });
 
-    const { uploadUrl, fileUrl } = presign.data;
+    if (!uploadRes.ok) throw new Error('Cloudinary upload failed');
 
-    const blob = await (await fetch(image.uri)).blob();
-
-    const uploadRes = await fetch(uploadUrl, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'image/jpeg' },
-      body: blob,
-    });
-
-    if (!uploadRes.ok) throw new Error('S3 upload failed');
-
-    return fileUrl;
+    const data = await uploadRes.json();
+    return data.secure_url;
   };
 
   /* ================= VALIDATION ================= */
@@ -182,8 +191,8 @@ export default function AfterWash() {
     try {
       setLoading(true);
 
-      // Upload image to S3
-      const afterWashImageUrl = await uploadToS3(image);
+      // Upload image to Cloudinary
+      const afterWashImageUrl = await uploadToCloudinary(image);
 
       // Navigate to Payment Summary with data
       router.push({

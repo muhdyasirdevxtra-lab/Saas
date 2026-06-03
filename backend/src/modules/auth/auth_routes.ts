@@ -10,7 +10,7 @@ import {
   verifyOTPController,
   resetPasswordController,
 } from './auth_controller';
-import { uploadDocumentToS3, handleMulterError } from '../../middlewares/uploadMiddleware';
+import { uploadDocumentToCloudinary, handleMulterError } from '../../middlewares/uploadMiddleware';
 import { protect } from '../../middlewares/authMiddleware';
 import { allowRoles } from '../../middlewares/roleMiddleware';
 import { refresh } from './refresh';
@@ -22,7 +22,7 @@ import { toggleUserStatusController, resetUserPasswordController } from './auth_
 
 const router = Router();
 
-router.post('/register', uploadDocumentToS3, handleMulterError, protect, registerUser);
+router.post('/register', uploadDocumentToCloudinary, handleMulterError, protect, registerUser);
 
 router.post('/login', login);
 

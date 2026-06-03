@@ -119,17 +119,33 @@ export default function AddJob() {
     }
   };
 
-  const uploadToS3 = async (img: ImagePickerAsset) => {
-    const presign = await api.post('/s3/presign', { fileType: 'image/jpeg' });
-    const { uploadUrl, fileUrl } = presign.data;
-    const blob = await (await fetch(img.uri)).blob();
-    const uploadRes = await fetch(uploadUrl, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'image/jpeg' },
-      body: blob,
+  const uploadToCloudinary = async (img: ImagePickerAsset) => {
+    const signRes = await api.post('/cloudinary/signature', { folder: 'tasks' });
+    const { signature, timestamp, apiKey, cloudName, folder } = signRes.data;
+
+    const formData = new FormData();
+    formData.append('file', {
+      uri: img.uri,
+      type: 'image/jpeg',
+      name: 'upload.jpg',
+    } as any);
+    formData.append('signature', signature);
+    formData.append('timestamp', timestamp.toString());
+    formData.append('api_key', apiKey);
+    formData.append('folder', folder);
+
+    const uploadRes = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+      method: 'POST',
+      body: formData,
+      headers: {
+        'Accept': 'application/json',
+      }
     });
-    if (!uploadRes.ok) throw new Error('S3 upload failed');
-    return fileUrl;
+
+    if (!uploadRes.ok) throw new Error('Cloudinary upload failed');
+    
+    const data = await uploadRes.json();
+    return data.secure_url;
   };
 
   const submit = async () => {
@@ -167,7 +183,7 @@ export default function AddJob() {
 
             setGettingLocation(false);
 
-            const iUrl = await uploadToS3(image);
+            const iUrl = await uploadToCloudinary(image);
             await api.post('/tasks', {
               owner_name: ownerName,
               owner_phone: ownerPhone,

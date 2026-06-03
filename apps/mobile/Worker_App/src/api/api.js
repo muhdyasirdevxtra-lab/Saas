@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { getAccessToken, getRefreshToken, saveTokens, clearTokens } from './tokenStorage';
 
-const BASE_URL = 'http://3.80.46.40';
+const BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://3.80.46.40';
 
 const api = axios.create({
   baseURL: BASE_URL,

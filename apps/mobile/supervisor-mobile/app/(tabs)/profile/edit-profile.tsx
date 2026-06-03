@@ -160,30 +160,36 @@ export default function MyAccountScreen() {
       if (profileImage && !profileImage.startsWith('http')) {
         console.log('Uploading image to S3...');
 
-        // 1. Get presigned URL
-        const presignRes = await API.post('/s3/presign', {
-          fileType: 'image/jpeg',
-          folder: 'profiles',
-        });
-        const { uploadUrl, fileUrl } = presignRes.data;
+        // 1. Get Cloudinary signature
+        const signRes = await API.post('/cloudinary/signature', { folder: 'profiles' });
+        const { signature, timestamp, apiKey, cloudName, folder } = signRes.data;
 
-        // 2. Upload to S3
-        const response = await fetch(profileImage);
-        const blob = await response.blob();
+        // 2. Upload to Cloudinary
+        const formData = new FormData();
+        formData.append('file', {
+          uri: profileImage,
+          type: 'image/jpeg',
+          name: 'upload.jpg',
+        } as any);
+        formData.append('signature', signature);
+        formData.append('timestamp', timestamp.toString());
+        formData.append('api_key', apiKey);
+        formData.append('folder', folder);
 
-        const uploadRes = await fetch(uploadUrl, {
-          method: 'PUT',
-          body: blob,
+        const uploadRes = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+          method: 'POST',
+          body: formData,
           headers: {
-            'Content-Type': 'image/jpeg',
-          },
+            'Accept': 'application/json',
+          }
         });
 
         if (!uploadRes.ok) {
-          throw new Error('Failed to upload image to S3');
+          throw new Error('Failed to upload image to Cloudinary');
         }
-
-        profileImageUrl = fileUrl;
+        
+        const data = await uploadRes.json();
+        profileImageUrl = data.secure_url;
       }
 
       const res = await API.patch('/api/supervisor/profile', {

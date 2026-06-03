@@ -3,8 +3,10 @@ import * as secureStore from 'expo-secure-store';
 import { router } from 'expo-router';
 import { clearTokens, getRefreshToken, saveTokens } from '../tokenStorage';
 
+const BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://3.80.46.40';
+
 export const API = axios.create({
-  baseURL: 'http://3.80.46.40',
+  baseURL: BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -101,7 +103,7 @@ API.interceptors.response.use(
           throw new Error('No refresh token available');
         }
 
-        const { data } = await axios.post('http://3.80.46.40/api/auth/refresh', {
+        const { data } = await axios.post(`${BASE_URL}/api/auth/refresh`, {
           refreshToken,
         });
 

@@ -1,7 +1,6 @@
 import multer from 'multer';
 import { Request, Response, NextFunction } from 'express';
-import { PutObjectCommand } from '@aws-sdk/client-s3';
-import { s3 } from '../config/s3';
+import { cloudinary } from '../config/cloudinary';
 
 // Use memory storage - files will be in req.files
 const storage = multer.memoryStorage();
@@ -32,31 +31,32 @@ const upload = multer({
  * Middleware to handle multiple file uploads
  * Accepts 'document' (required) and 'profile_image' (optional)
  */
-export const uploadDocumentToS3 = upload.fields([
+export const uploadDocumentToCloudinary = upload.fields([
   { name: 'document', maxCount: 1 },
   { name: 'profile_image', maxCount: 1 },
 ]);
 
 /**
- * Helper function to upload a single file buffer to S3
- * Returns the public S3 URL
+ * Helper function to upload a single file buffer to Cloudinary
+ * Returns the public Cloudinary URL
  */
-export const uploadToS3 = async (file: Express.Multer.File): Promise<string> => {
-  const timestamp = Date.now();
-  const sanitizedFilename = file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_');
-  const key = `uploads/${timestamp}-${sanitizedFilename}`;
-
-  const command = new PutObjectCommand({
-    Bucket: process.env.AWS_S3_BUCKET_NAME!,
-    Key: key,
-    Body: file.buffer,
-    ContentType: file.mimetype,
+export const uploadToCloudinary = async (file: Express.Multer.File): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const sanitizedFilename = file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_');
+    const uploadStream = cloudinary.uploader.upload_stream(
+      {
+        folder: 'uploads',
+        public_id: `${Date.now()}-${sanitizedFilename}`,
+        resource_type: 'auto',
+      },
+      (error, result) => {
+        if (error) return reject(error);
+        if (!result) return reject(new Error('Cloudinary upload returned undefined result'));
+        resolve(result.secure_url);
+      }
+    );
+    uploadStream.end(file.buffer);
   });
-
-  await s3.send(command);
-
-  const url = `https://${process.env.AWS_S3_BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${key}`;
-  return url;
 };
 
 export const handleMulterError = (

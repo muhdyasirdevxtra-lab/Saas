@@ -164,23 +164,31 @@ export default function LiveWorker() {
   const handleImageUpload = async (uri: string) => {
     try {
       setUploadingImage(true);
-      const presignRes = await API.post('/s3/presign', {
-        fileType: 'image/jpeg',
-        folder: 'tasks',
+      const signRes = await API.post('/cloudinary/signature', { folder: 'tasks' });
+      const { signature, timestamp, apiKey, cloudName, folder } = signRes.data;
+
+      const formData = new FormData();
+      formData.append('file', {
+        uri: uri,
+        type: 'image/jpeg',
+        name: 'upload.jpg',
+      } as any);
+      formData.append('signature', signature);
+      formData.append('timestamp', timestamp.toString());
+      formData.append('api_key', apiKey);
+      formData.append('folder', folder);
+
+      const uploadRes = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+        method: 'POST',
+        body: formData,
+        headers: {
+          'Accept': 'application/json',
+        }
       });
 
-      const { uploadUrl, fileUrl } = presignRes.data;
-
-      const response = await fetch(uri);
-      const blob = await response.blob();
-
-      await fetch(uploadUrl, {
-        method: 'PUT',
-        body: blob,
-        headers: { 'Content-Type': 'image/jpeg' },
-      });
-
-      setFormData({ ...formData, car_image_url: fileUrl });
+      if (!uploadRes.ok) throw new Error('Cloudinary upload failed');
+      const data = await uploadRes.json();
+      setFormData({ ...formData, car_image_url: data.secure_url });
     } catch (err) {
       console.error('Upload failed', err);
       Alert.alert('Error', 'Failed to upload image');

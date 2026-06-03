@@ -4,7 +4,7 @@ import { logAuditAction } from '../../utils/auditLogger';
 import { logger } from '../../config/logger';
 import { AppError } from '../../middlewares/error-handler';
 import { ClientType, verifyRefreshToken } from '../../config/jwt';
-import { uploadToS3 } from '../../middlewares/uploadMiddleware';
+import { uploadToCloudinary } from '../../middlewares/uploadMiddleware';
 import {
   createUser,
   CreateUserInput,
@@ -45,14 +45,14 @@ export const registerUser = async (req: Request, res: Response, next: NextFuncti
     let profilePhotoUrl: string | undefined;
 
     try {
-      documentUrl = await uploadToS3(documentFile);
-      profilePhotoUrl = profilePhotoFile ? await uploadToS3(profilePhotoFile) : undefined;
-    } catch (s3Err) {
-      logger.error('S3 Upload Failed during registration', { error: s3Err });
+      documentUrl = await uploadToCloudinary(documentFile);
+      profilePhotoUrl = profilePhotoFile ? await uploadToCloudinary(profilePhotoFile) : undefined;
+    } catch (uploadErr) {
+      logger.error('Cloudinary Upload Failed during registration', { error: uploadErr });
       throw new AppError(
         'Failed to upload registration documents. Please check infrastructure configuration.',
         500,
-        'S3_UPLOAD_FAILED'
+        'UPLOAD_FAILED'
       );
     }
 
