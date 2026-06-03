@@ -43,17 +43,7 @@ app.use(cookieParser());
 
 app.use(
   cors({
-    origin: (
-      origin: string | undefined,
-      callback: (err: Error | null, allow?: boolean) => void
-    ) => {
-      // Allow requests with no origin (like mobile apps or curl)
-      if (!origin) return callback(null, true);
-
-      // In production, you might want to restrict this to your actual domain
-      // For now, allowing all while we transition to a reverse proxy setup
-      callback(null, true);
-    },
+    origin: true, // This automatically reflects the request origin exactly
     credentials: true,
   })
 );
